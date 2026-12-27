@@ -1,0 +1,16 @@
+set_io clk 7
+set_io d[0] 1
+set_io d[1] 2
+set_io d[2] 5
+set_io d[3] 6
+set_io dv 12
+set_io rep 13
+set_io go 14
+set_io p8 15
+set_io clr 27
+set_io q[0] 18
+set_io q[1] 19
+set_io q[2] 20
+set_io q[3] 22
+set_io busy 23
+set_io pump 26
