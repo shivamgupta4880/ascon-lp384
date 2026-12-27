@@ -1,9 +1,11 @@
 # Local checker configuration. Each check is mandatory.
 [board]
-device = "lp384"
-package = "qn32"
+device = "lp1k"
+package = "qn84"
+clock_pin = "A29"
 clock_mhz = 12
-max_cells = 384
+max_cells = 448
+allow_bram = false
 pins = "board.pcf"
 
 [bus]

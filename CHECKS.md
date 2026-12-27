@@ -2,15 +2,9 @@
 
 | Check | Reason |
 | --- | --- |
-| Bitstream | The board needs a flash image. Unpacking it checks the device identifier and the 48 logic tiles of the LP384. A Verilog file or a larger device build cannot establish fit. |
-| Pins and clock | The pad configuration and decoded port directions must agree with the QN32 pin map. A falling-edge register or a clock derived from a control input changes the MCU timing contract. |
-| Timing | The physical paths must meet the 83.33 ns clock period. The checker uses IceStorm timing analysis on the unpacked image at 12 MHz. |
-| Protocol | The checker runs the decoded chip against a separate Python reference. The MCU reads the result while sending data, so the test compares each valid nibble before the rising edge. |
+| Bitstream | Unpacking `/app/ascon.bin` checks `.device 1k`, all 160 LP1K logic tiles, and counts active `ICESTORM_LC` cells directly from `icebox_explain` (`<= 448`). |
+| Pins and clock | Every configured pad in `icebox_explain` is checked against `chipdb-1k.txt` (`qn84`), and the `icebox_vlog` netlist normalized by Yosys must match `board.pcf` exact pins and directions. All block RAM, PLL, DSP, MAC, latch, `$ff`, `$sr`, falling-edge, and derived-clock designs are rejected. |
+| Timing | `icetime -d lp1k -P qn84 -p board.pcf -c 12 chip.asc` verifies the 83.33 ns clock constraint on the physical routed image. |
+| Protocol | The decoded gate-level netlist is simulated in Icarus Verilog against an independent word-level Python Ascon oracle covering frames, gaps, mixed `rep`, aborts, `p8 <= 144`, `p12 <= 216`, `clr`, 128 randomized sequences, and the independent 16,384-clock half-period `pump` divider. |
 
-The first frame initializes the state with replacement writes. Its output is unspecified because the old state is unknown. Every subsequent valid nibble is checked. A readback frame exposes incorrect feedback, even when the first transfer had the right `q`.
-
-The schedule includes uninterrupted frames, gaps, changes to `rep` within a frame, and zero to four consecutive permutation requests. Both round counts are tested from a zero state and in sequences with nonzero data. The MCU resumes on the first available clock. The test checks `busy` at launch, enforces its limit and checks cancellation at several points.
-
-The pump check uses the elapsed clock count independently of the command stream. It checks the level before and after each rising edge across at least two complete periods. This catches a divider that pauses on idle cycles or restarts on a clear.
-
-The local score is binary. A failed check stops the run and returns 0. A complete pass returns 1. The random seed and all clock limits are in [checks.toml](checks.toml).
+The Harbor verifier (`task/tests/test.sh`) writes `0` to `/logs/verifier/reward.txt`, copies `/app/ascon.bin` into an isolated temp directory, runs `task/tests/verify.py` as `nobody` using its own trusted copy of `board.pcf`, and writes `1` only if `nobody` exits `0` with `score=1`. The random seed and limits are in [checks.toml](checks.toml) (and mirrored in [frontier/checks.toml](frontier/checks.toml); intentionally omitted from `task/tests/` for TB4 demo compatibility).

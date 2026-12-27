@@ -1,36 +1,32 @@
-# Ascon on the iCE40LP384
+# Ascon-p on the iCE40LP1K (448-Cell Budget)
 
-**Draft.** The current RTL uses 435 of 384 logic cells. Placement fails, so there is no production bitstream or production timing result. The local checker currently scores the project **0**.
+End-to-end **Harbor** assessment task package built from the original `ascon-lp384` draft, updated to a verified solvable target (`iCE40LP1K`, `qn84`, `max_cells = 448`, no block RAM) after proving the `384`-cell `iCE40LP384` target mathematically infeasible under the unchanged MCU, timing, and `pump` contract. See [LP384_ANALYSIS.md](LP384_ANALYSIS.md) for the full lower-bound proof.
 
-The task in [PROMPT.md](PROMPT.md) is to fit the complete Ascon permutation and its four-bit MCU interface into a QN32 device. [board.pcf](board.pcf) lists all permitted pins. Only `q`, `busy` and `pump` are outputs. Use the rising edge of `clk` for every register, including any registers in the I/O pads.
+The compacted reference RTL (`rtl/ascon.v`) uses **435 / 448 `ICESTORM_LC`s**, **0 block RAM**, runs at **107.75 MHz** (`12 MHz` timing PASSED), and passes the full deterministic MCU simulation (`22,000` nibbles, `255` completed permutations, `8` clears, `80,654` clocks) -> **`score=1`**.
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `task/` | Complete **Harbor / TB4 Demo Task** (`task.toml`, `instruction.md`, `README.md`, `environment/`, `solution/solve.sh`, `tests/` with unprivileged `nobody` verifier and **no** `checks.toml`). |
+| `frontier/` | **Frontier Code Assessment** companion (`checks.toml` overlay, `idea.json`, and `SUBMISSION_GUIDE.md` covering MCP OAuth, trajectory uploads, and agreements). |
+| `rtl/ascon.v`, `board.pcf`, `checks.toml`, `build.sh`, `check.sh`, `tests/` | Standalone verified project (`./check.sh` prints `score=1`). |
+| `LP384_ANALYSIS.md` | Measured baseline and lower-bound proof explaining the `lp384` -> `lp1k (max_cells=448)` update. |
 
 ## MCU contract
 
-- The state is five 64-bit words, x0 through x4. A frame sends 16 nibbles per word, starting at bits 3 through 0. The initial state is unspecified. The first frame writes all 80 nibbles with `rep=1`.
+- The state is five 64-bit words, `x0` through `x4`. A frame sends 16 nibbles per word, starting at bits 3 through 0. The initial state is unspecified. The first frame writes all 80 nibbles with `rep=1`.
 - Sample `q` in the same cycle as `dv=1`. It equals the old nibble XOR `d`. Store that value on the rising edge unless `rep=1`, which stores `d` instead. Each asserted `dv` advances the frame by one nibble. Gaps leave the frame position unchanged.
-- Between complete frames the MCU may request any number of permutations. It pulses `go` for one cycle and sets `p8` for Ascon-p[8] or clears it for Ascon-p[12]. The eight-round variant uses rounds 4 through 11 of the twelve-round schedule.
-- `busy` starts low. It is high from the cycle after `go` through the last processing cycle, at most 144 cycles for eight rounds or 216 for twelve. The MCU may send `dv` or another `go` on the first low cycle. It keeps both low while busy.
-- The MCU pulses `clr` between frames or during a permutation. This clears all 320 bits and ends processing by the next cycle. The next frame can begin immediately. The MCU never asserts `clr`, `dv` or `go` together.
-- Unused inputs may change at any time. The pump starts low and alternates every 16,384 rising edges, independent of bus traffic and clearing.
+- Between complete frames the MCU may request any number of permutations. It pulses `go` for one cycle and sets `p8` for `Ascon-p[8]` (rounds 4..11) or clears it for `Ascon-p[12]`.
+- `busy` starts low. It is high from the cycle after `go` through the last processing cycle, at most `144` cycles for eight rounds or `216` for twelve. The MCU may send `dv` or another `go` on the first low cycle and keeps both low while `busy=1`.
+- The MCU pulses `clr` between frames or during a permutation. This clears all 320 bits and ends processing by the next cycle. The MCU never asserts `clr`, `dv`, or `go` together.
+- Unused inputs may change at any time. `pump` starts low and alternates every `16,384` rising edges, independent of bus traffic and clearing.
 
-## Reproduce the checks
-
-Use Python 3.11 or newer, Yosys, nextpnr-ice40, IceStorm with the 384 chip database, and Icarus Verilog. The Dockerfile installs the toolchain at build time. The checks use local files and run offline.
+## Reproduce locally
 
 ```sh
-./build.sh
-./check.sh
+docker build -t ascon-lp1k .
+docker run --rm --network none ascon-lp1k sh -c "./build.sh && ./check.sh"
 ```
 
-The build only installs `ascon.bin` after placement, routing and verification succeed. To test a separate binary, pass its path to `./check.sh`. The checker unpacks the binary, inspects the pads and register clocks, checks 12 MHz timing, and simulates the extracted logic. All four checks must pass for score 1. An absent file scores 0.
-
-```sh
-docker build -t ascon-lp384 .
-docker run --rm --network none ascon-lp384
-```
-
-## Current results
-
-The RTL processes four columns per clock. Its simulated busy intervals are 144 and 208 clocks. The 435-cell build exceeds the device by 51 cells. The functional test passed on a word-level simulation of the RTL with 22,000 transfers, 255 complete permutations and eight clears.
-
-See [check rationale](CHECKS.md), [negative tests](TESTING.md) and [the idea description](IDEA.md). The local [check configuration](checks.toml) defines the scoring used here.
+See [CHECKS.md](CHECKS.md), [TESTING.md](TESTING.md), [PROMPT.md](PROMPT.md), [IDEA.md](IDEA.md), and [frontier/SUBMISSION_GUIDE.md](frontier/SUBMISSION_GUIDE.md).

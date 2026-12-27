@@ -4,10 +4,10 @@ module bus_test;
     reg [3:0] d=0;
     wire [3:0] q;
     wire busy, pump;
-    chip dut(.pin_7(clk), .pin_1(d[0]), .pin_2(d[1]), .pin_5(d[2]), .pin_6(d[3]),
-             .pin_12(dv), .pin_13(rep), .pin_14(go), .pin_15(p8), .pin_27(clr),
-             .pin_18(q[0]), .pin_19(q[1]), .pin_20(q[2]), .pin_22(q[3]),
-             .pin_23(busy), .pin_26(pump));
+    chip dut(.pin_A29(clk), .pin_A10(d[0]), .pin_A11(d[1]), .pin_A12(d[2]), .pin_A13(d[3]),
+             .pin_A14(dv), .pin_A16(rep), .pin_A19(go), .pin_A2(p8), .pin_A20(clr),
+             .pin_A22(q[0]), .pin_A23(q[1]), .pin_A25(q[2]), .pin_A26(q[3]),
+             .pin_A27(busy), .pin_A31(pump));
 
     integer cycle=0, transfers=0, permutations=0, clears=0;
     integer stream, op, data, replace, expected, count, limit;
